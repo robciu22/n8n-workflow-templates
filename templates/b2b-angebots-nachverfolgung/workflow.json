@@ -1,0 +1,178 @@
+{
+  "name": "B2B Angebots-Nachverfolgung",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "angebot-eingegangen",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "a1b2c3d4-0001-0001-0001-000000000001",
+      "name": "Webhook: Angebot eingegangen",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 300],
+      "notes": "Trigger: CRM oder Angebotsformular sendet POST-Request mit Kundendaten.\nErwarteter Payload: { kunde_name, kunde_email, angebots_nr, betrag, vertrieb_email }"
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "Angebot erfasst. Nachverfolgung gestartet."
+      },
+      "id": "a1b2c3d4-0001-0001-0001-000000000002",
+      "name": "Webhook-Antwort",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [480, 180]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "field-1",
+              "name": "kunde_name",
+              "value": "={{ $json.kunde_name }}",
+              "type": "string"
+            },
+            {
+              "id": "field-2",
+              "name": "kunde_email",
+              "value": "={{ $json.kunde_email }}",
+              "type": "string"
+            },
+            {
+              "id": "field-3",
+              "name": "angebots_nr",
+              "value": "={{ $json.angebots_nr }}",
+              "type": "string"
+            },
+            {
+              "id": "field-4",
+              "name": "betrag",
+              "value": "={{ $json.betrag }}",
+              "type": "string"
+            },
+            {
+              "id": "field-5",
+              "name": "vertrieb_email",
+              "value": "={{ $json.vertrieb_email }}",
+              "type": "string"
+            },
+            {
+              "id": "field-6",
+              "name": "angebot_datum",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a1b2c3d4-0001-0001-0001-000000000003",
+      "name": "Daten strukturieren",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {
+        "amount": 5,
+        "unit": "days"
+      },
+      "id": "a1b2c3d4-0001-0001-0001-000000000004",
+      "name": "Warten: 5 Tage",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [720, 300],
+      "notes": "Wartet 5 Kalendertage nach Angebotsversand.\nFür Arbeitstage: Wert auf 7 erhöhen (5 AT ≈ 7 KT)."
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $vars.absender_email }}",
+        "toEmail": "={{ $json.kunde_email }}",
+        "subject": "Ihr Angebot {{ $json.angebots_nr }} — Haben Sie noch Fragen?",
+        "emailType": "text",
+        "message": "Guten Tag {{ $json.kunde_name }},\n\nvor einigen Tagen haben wir Ihnen unser Angebot {{ $json.angebots_nr }} über {{ $json.betrag }} € übermittelt.\n\nGerne stehe ich für Rückfragen zur Verfügung. Darf ich kurz nachhaken, wie Ihre Einschätzung ist?\n\nMit freundlichen Grüßen",
+        "options": {}
+      },
+      "id": "a1b2c3d4-0001-0001-0001-000000000005",
+      "name": "Follow-up Mail: Kunde",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [960, 300],
+      "notes": "Konfiguration: SMTP-Credentials unter Credentials hinterlegen.\n$vars.absender_email in n8n-Variablen setzen."
+    },
+    {
+      "parameters": {
+        "amount": 5,
+        "unit": "days"
+      },
+      "id": "a1b2c3d4-0001-0001-0001-000000000006",
+      "name": "Warten: weitere 5 Tage",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [1200, 300]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $vars.absender_email }}",
+        "toEmail": "={{ $json.vertrieb_email }}",
+        "subject": "[Nachfassen] Angebot {{ $json.angebots_nr }} — {{ $json.kunde_name }}",
+        "emailType": "text",
+        "message": "Hallo,\n\nAngebot {{ $json.angebots_nr }} an {{ $json.kunde_name }} ({{ $json.kunde_email }}) ist seit 10 Tagen ohne Rückmeldung.\n\nBetrag: {{ $json.betrag }} €\nVersendet am: {{ $json.angebot_datum }}\n\nBitte direkt Kontakt aufnehmen oder Angebot als verloren markieren.\n\n— Automatische Erinnerung",
+        "options": {}
+      },
+      "id": "a1b2c3d4-0001-0001-0001-000000000007",
+      "name": "Interne Benachrichtigung: Vertrieb",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [1440, 300],
+      "notes": "Geht an den zuständigen Vertriebsmitarbeiter (vertrieb_email aus Payload).\nAlternativ: Slack-Node einsetzen."
+    }
+  ],
+  "connections": {
+    "Webhook: Angebot eingegangen": {
+      "main": [
+        [
+          {"node": "Webhook-Antwort", "type": "main", "index": 0},
+          {"node": "Daten strukturieren", "type": "main", "index": 0}
+        ]
+      ]
+    },
+    "Daten strukturieren": {
+      "main": [
+        [{"node": "Warten: 5 Tage", "type": "main", "index": 0}]
+      ]
+    },
+    "Warten: 5 Tage": {
+      "main": [
+        [{"node": "Follow-up Mail: Kunde", "type": "main", "index": 0}]
+      ]
+    },
+    "Follow-up Mail: Kunde": {
+      "main": [
+        [{"node": "Warten: weitere 5 Tage", "type": "main", "index": 0}]
+      ]
+    },
+    "Warten: weitere 5 Tage": {
+      "main": [
+        [{"node": "Interne Benachrichtigung: Vertrieb", "type": "main", "index": 0}]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateId": "b2b-angebots-nachverfolgung-v1",
+    "instanceId": "robciu22"
+  },
+  "tags": [
+    {"name": "vertrieb"},
+    {"name": "b2b"},
+    {"name": "automatisierung"}
+  ]
+}
